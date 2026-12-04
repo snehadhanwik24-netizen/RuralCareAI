@@ -15,7 +15,8 @@ from users.views import (
     analyze_report,
     prediction_trend,
     text_to_speech,
-        medical_reports,
+    medical_reports,
+    predict_fracture_image,
 )
 
 router = DefaultRouter()
@@ -27,6 +28,8 @@ urlpatterns = [
 
     # Patient API
     path('api/', include(router.urls)),
+
+    path("api/predict-fracture/", predict_fracture_image),
 
     # AI Prediction API
     path('api/predict/', predict_disease),
