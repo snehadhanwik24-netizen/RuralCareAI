@@ -107,15 +107,12 @@ import pytesseract
 
 
 
-# Load AI Model and Encoders
-model = joblib.load("model.pkl")
-symptom_encoders = joblib.load("symptom_encoders.pkl")
-disease_encoder = joblib.load("disease_encoder.pkl")
+from functools import lru_cache
 
-# New order-independent disease prediction model
-general_model = joblib.load("model_general.pkl")
-general_disease_encoder = joblib.load("disease_encoder_general.pkl")
-symptom_list = joblib.load("symptom_list.pkl")
+@lru_cache(maxsize=1)
+def get_symptom_list():
+    model_path = Path(__file__).resolve().parents[1] / "symptom_list.pkl"
+    return joblib.load(model_path)
 # Whisper speech model
 #speech_model = WhisperModel(
  #   "medium",
@@ -170,9 +167,9 @@ def predict_disease(request):
     # -----------------------------------------------------
 
     analysis = interpret_symptoms(
-        raw_text,
-        symptom_list
-    )
+    raw_text,
+    get_symptom_list()
+)
 
     present_symptoms = sorted(
         set(analysis.get("present", []))
