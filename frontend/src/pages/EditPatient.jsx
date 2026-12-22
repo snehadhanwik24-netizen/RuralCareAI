@@ -18,28 +18,34 @@ function EditPatient() {
     });
 
     useEffect(() => {
-        fetchPatient();
-    }, []);
+        let cancelled = false;
 
-    const fetchPatient = async () => {
-        try {
+        async function loadPatient() {
+            try {
+                const response = await axios.get(
+                    `${API_URL}/api/patients/${id}/`,
+                    {
+                        headers: {
+                            Authorization:
+                                "Bearer " + localStorage.getItem("access"),
+                        },
+                    }
+                );
 
-            const response = await axios.get(
-               `${API_URL}/api/patients/${id}/`,
-                {
-                    headers: {
-                        Authorization:
-                            "Bearer " + localStorage.getItem("access"),
-                    },
+                if (!cancelled) {
+                    setPatient(response.data);
                 }
-            );
-
-            setPatient(response.data);
-
-        } catch (error) {
-            console.log(error);
+            } catch (error) {
+                console.log(error);
+            }
         }
-    };
+
+        loadPatient();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [id]);
 
     const handleChange = (e) => {
         setPatient({

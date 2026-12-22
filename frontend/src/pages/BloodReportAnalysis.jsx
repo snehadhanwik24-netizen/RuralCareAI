@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { API_URL } from "../config";
 
 function BloodReportAnalysis() {
@@ -10,32 +10,40 @@ function BloodReportAnalysis() {
     const [patients, setPatients] = useState([]);
 const [selectedPatient, setSelectedPatient] = useState("");
 
-useEffect(() => {
-    fetchPatients();
-}, []);
+    useEffect(() => {
+        let cancelled = false;
 
-const fetchPatients = async () => {
-    try {
-        const response = await fetch(
-            `${API_URL}/api/patients/`,
-            {
-                headers: {
-                    Authorization:
-                        "Bearer " + localStorage.getItem("access"),
-                },
+        async function loadPatients() {
+            try {
+                const response = await fetch(
+                    `${API_URL}/api/patients/`,
+                    {
+                        headers: {
+                            Authorization:
+                                "Bearer " + localStorage.getItem("access"),
+                        },
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Unable to load patients.");
+                }
+
+                const data = await response.json();
+                if (!cancelled) {
+                    setPatients(data);
+                }
+            } catch (error) {
+                console.error(error);
             }
-        );
-
-        if (!response.ok) {
-            throw new Error("Unable to load patients.");
         }
 
-        const data = await response.json();
-        setPatients(data);
-    } catch (error) {
-        console.error(error);
-    }
-};
+        loadPatients();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
     const handleFileChange = (event) => {
         const selectedFile = event.target.files[0];
 
@@ -72,6 +80,9 @@ formData.append("patient_id", selectedPatient);
                 `${API_URL}/api/analyze-report/`,
                 {
                     method: "POST",
+                    headers: {
+                        Authorization: "Bearer " + localStorage.getItem("access"),
+                    },
                     body: formData,
                 }
             );

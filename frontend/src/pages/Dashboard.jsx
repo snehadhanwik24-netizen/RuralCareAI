@@ -29,63 +29,58 @@ function Dashboard() {
 
 
     useEffect(() => {
-        loadDashboard();
-    }, []);
+        let cancelled = false;
 
+        async function loadDashboard() {
+            try {
+                const token = localStorage.getItem("access");
 
-    const loadDashboard = async () => {
-
-        try {
-
-            const token = localStorage.getItem("access");
-
-            const headers = {
-                Authorization: "Bearer " + token,
-            };
-
-
-            const statsResponse = await axios.get(
-                `${API_URL}/api/dashboard/`,
-                { headers }
-            );
-
-            setStats(statsResponse.data);
-
-
-            const trendResponse = await axios.get(
-               `${API_URL}/api/prediction-trend/`,
-                { headers }
-            );
-
-
-            const formatted = trendResponse.data.map((item) => {
-
-                const parts = item.date.split("-");
-
-                return {
-                    date:
-                        parts.length === 3
-                            ? `${parts[2]}/${parts[1]}`
-                            : item.date,
-                    predictions: item.count,
+                const headers = {
+                    Authorization: "Bearer " + token,
                 };
 
-            });
+                const statsResponse = await axios.get(
+                    `${API_URL}/api/dashboard/`,
+                    { headers }
+                );
 
+                const trendResponse = await axios.get(
+                    `${API_URL}/api/prediction-trend/`,
+                    { headers }
+                );
 
-            setTrendData(formatted);
+                if (cancelled) return;
 
-        } catch (error) {
+                setStats(statsResponse.data);
 
-            console.log("Dashboard error:", error);
+                const formatted = trendResponse.data.map((item) => {
+                    const parts = item.date.split("-");
 
-        } finally {
+                    return {
+                        date:
+                            parts.length === 3
+                                ? `${parts[2]}/${parts[1]}`
+                                : item.date,
+                        predictions: item.count,
+                    };
+                });
 
-            setLoading(false);
-
+                setTrendData(formatted);
+            } catch (error) {
+                console.log("Dashboard error:", error);
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
         }
 
-    };
+        loadDashboard();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
 
     const statCards = [

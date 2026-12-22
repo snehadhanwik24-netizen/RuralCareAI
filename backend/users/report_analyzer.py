@@ -1,5 +1,7 @@
 import io
+import os
 import re
+import shutil
 
 import cv2
 import fitz
@@ -10,8 +12,57 @@ from deep_translator import GoogleTranslator
 from PIL import Image
 
 
-TESSERACT_PATH = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-pytesseract.pytesseract.tesseract_cmd = TESSERACT_PATH
+# Centralized Tesseract configuration.
+# Resolution order:
+#   1. TESSERACT_PATH environment variable (if set)
+#   2. shutil.which("tesseract") (finds executable in PATH)
+#   3. Windows default path (only if running on Windows and executable exists there)
+# This is set lazily at first OCR use to allow Django to start without Tesseract
+# if the OCR feature is not immediately needed.
+_TESSERACT_PATH_CACHE = None
+
+
+def _get_tesseract_path():
+    """
+    Determine the Tesseract executable path.
+
+    Raises RuntimeError with a clear message if Tesseract cannot be found.
+    The error is only raised when OCR is actually requested, not at import time.
+    """
+    global _TESSERACT_PATH_CACHE
+
+    if _TESSERACT_PATH_CACHE is not None:
+        return _TESSERACT_PATH_CACHE
+
+    if os.getenv("TESSERACT_PATH"):
+        # Explicitly set via environment variable — highest priority.
+        _TESSERACT_PATH_CACHE = os.getenv("TESSERACT_PATH")
+    elif shutil.which("tesseract"):
+        # Found in system PATH — works on Linux, macOS, Windows alike.
+        _TESSERACT_PATH_CACHE = shutil.which("tesseract")
+    elif os.name == "nt":
+        # Fallback to the traditional Windows install location if nothing else works.
+        DEFAULT_WINDOWS_PATH = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+        if os.path.isfile(DEFAULT_WINDOWS_PATH):
+            _TESSERACT_PATH_CACHE = DEFAULT_WINDOWS_PATH
+        else:
+            _TESSERACT_PATH_CACHE = ""
+    else:
+        _TESSERACT_PATH_CACHE = ""
+
+    if not _TESSERACT_PATH_CACHE:
+        raise RuntimeError(
+            "Tesseract executable not found. "
+            "Install Tesseract OS package (e.g. `apt-get install tesseract-ocr` "
+            "on Linux/macOS, or install Tesseract from https://tesseract-ocr.org/ "
+            "on Windows) and/or set the TESSERACT_PATH environment variable "
+            "to point to the executable."
+        )
+
+    # Configure pytesseract with the discovered path.
+    pytesseract.pytesseract.tesseract_cmd = _TESSERACT_PATH_CACHE
+
+    return _TESSERACT_PATH_CACHE
 
 
 SUPPORTED_LANGUAGES = {
@@ -105,6 +156,9 @@ def extract_report_text(uploaded_file):
                     interpolation=cv2.INTER_CUBIC
                 )
 
+                # Ensure Tesseract is available before OCR.
+                _get_tesseract_path()
+
                 page_text = pytesseract.image_to_string(
                     image,
                     config="--oem 3 --psm 6"
@@ -165,6 +219,9 @@ def extract_report_text(uploaded_file):
         (3, 3),
         0
     )
+
+    # Ensure Tesseract is available before OCR.
+    _get_tesseract_path()
 
     text = pytesseract.image_to_string(
         gray,
@@ -717,19 +774,34 @@ def extract_lab_values(text):
             re.IGNORECASE
         )
 
+        # Reliability improvements: detect potential OCR issues
+        needs_review = False
+        validation_note = None
+        confidence = "high"
+
+        # Check raw line for OCR confusion like 'O' instead of '0' in the number segment
+        match_full_token = re.search(r'\b\d+\.[\dOoSs]+\b', line)
+        if match_full_token and any(c in match_full_token.group(0) for c in 'OoSs'):
+             needs_review = True
+             confidence = "low"
+             validation_note = "Potential OCR reading error in numeric value (letter substitution)."
+
         status = determine_status(
             value,
             low,
             high
         )
 
-        if qualitative and low is None:
+        if qualitative and low is None and not needs_review:
 
             status = (
                 qualitative.group(1)
                 .strip()
                 .title()
             )
+
+        if needs_review:
+            status = "Not determined"
 
         if low is not None and high is not None:
 
@@ -742,6 +814,10 @@ def extract_lab_values(text):
             reference_range = (
                 "Not available"
             )
+            if not qualitative:
+                needs_review = True
+                confidence = "low"
+                validation_note = validation_note or "Missing reference range."
 
         display_value = (
             int(value)
@@ -755,6 +831,9 @@ def extract_lab_values(text):
             "unit": unit,
             "reference_range": reference_range,
             "status": status,
+            "needs_review": needs_review,
+            "confidence": confidence,
+            "validation_note": validation_note
         })
 
         seen.add(key)
@@ -896,29 +975,39 @@ def build_summary(
                     + ", ".join(low) + "."
                 )
 
+        else:
+
+            parts = [
+                f"The report was identified as {report_type}.",
+                f"{len(values)} measurable result(s) were extracted. "
+                "The displayed status is based only on reference information "
+                "available in the uploaded report."
+            ]
+
+        # Fix 2: Add caution if any result needs review, regardless of high/low presence
+        if any(item["needs_review"] for item in values):
             parts.append(
-                "These findings should be reviewed in the context "
-                "of the person's history and by a qualified healthcare professional."
+                "Some results require further review due to OCR ambiguity."
             )
 
-            return " ".join(parts)
-
-        return (
-            f"The report was identified as {report_type}. "
-            f"{len(values)} measurable result(s) were extracted. "
-            "The displayed status is based only on reference information "
-            "available in the uploaded report."
+        parts.append(
+            "These findings should be reviewed in the context "
+            "of the person's history and by a qualified healthcare professional."
         )
+
+        return " ".join(parts)
 
     important_sections = []
 
     for heading in [
+
         "Diagnosis",
         "Final Diagnosis",
         "Impression",
         "Conclusion",
         "Findings",
         "Recommendations",
+
     ]:
 
         if heading in sections:
@@ -956,6 +1045,7 @@ def build_easy_explanations(
     explanations = []
 
     for heading in [
+
         "Findings",
         "Impression",
         "Conclusion",
@@ -966,6 +1056,7 @@ def build_easy_explanations(
         "Hospital Course",
         "Assessment",
         "Plan",
+
     ]:
 
         content = sections.get(heading)
@@ -1110,6 +1201,7 @@ def analyze_medical_report(
     )
 
     lab_report_types = {
+
         "Complete Blood Count / Blood Report",
         "Lipid Profile",
         "Liver Function Test",
@@ -1117,6 +1209,7 @@ def analyze_medical_report(
         "Thyroid Function Test",
         "Diabetes / Glucose Report",
         "Urine Examination",
+
     }
 
     if report_type in lab_report_types:
@@ -1147,6 +1240,7 @@ def analyze_medical_report(
     )
 
     result = {
+
         "success": True,
         "report_type": report_type,
         "language": language,

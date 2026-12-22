@@ -2,6 +2,11 @@ import re
 
 
 SYMPTOM_MAP = {
+    "dischromic patches": "dischromic _patches",
+    "dischromic  patches": "dischromic _patches",
+    "spotting urination": "spotting_ urination",
+    "spotting in urination": "spotting_ urination",
+
 
     # =========================
     # FEVER / GENERAL

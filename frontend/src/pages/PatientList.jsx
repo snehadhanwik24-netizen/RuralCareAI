@@ -4,32 +4,46 @@ import axios from "axios";
 import { API_URL } from "../config";
 import Sidebar from "../components/Sidebar";
 
+const getPatientsRequest = () =>
+    axios.get(`${API_URL}/api/patients/`, {
+        headers: {
+            Authorization: "Bearer " + localStorage.getItem("access"),
+        },
+    });
+
 function PatientList() {
     const [patients, setPatients] = useState([]);
     const navigate = useNavigate();
 
-    useEffect(() => {
-        fetchPatients();
-    }, []);
-
     const fetchPatients = async () => {
         try {
-            const response = await axios.get(
-               `${API_URL}/api/patients/`,
-                {
-                    headers: {
-                        Authorization:
-                            "Bearer " + localStorage.getItem("access"),
-                    },
-                }
-            );
-
+            const response = await getPatientsRequest();
             setPatients(response.data);
-
         } catch (error) {
             console.log(error);
         }
     };
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadPatients() {
+            try {
+                const response = await getPatientsRequest();
+                if (!cancelled) {
+                    setPatients(response.data);
+                }
+            } catch (error) {
+                console.log(error);
+            }
+        }
+
+        loadPatients();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     const deletePatient = async (id) => {
 

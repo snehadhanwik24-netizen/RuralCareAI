@@ -1,4 +1,4 @@
-from .symptom_normalizer import normalize_symptoms
+﻿from .symptom_normalizer import normalize_symptoms
 from .symptom_interpreter import interpret_symptoms
 from .profile_matcher import find_best_profile_match
 from .report_analyzer import analyze_medical_report
@@ -6,7 +6,7 @@ from rest_framework import viewsets
 from django.db.models import Count
 from django.db.models.functions import TruncDate
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from faster_whisper import WhisperModel
 from deep_translator import GoogleTranslator
@@ -14,6 +14,72 @@ import tempfile
 import os
 from .models import Patient, Prediction, MedicalReport
 from .serializers import PatientSerializer, PredictionSerializer
+
+# Diseases with supported medical information.
+# Only these 4 diseases have dedicated explanation content.
+# Other diseases only have a generic disclaimer — no condition-specific info is invented.
+DISEASE_INFO_DICT = {
+    "Fungal infection": {
+        "description": (
+            "A fungal infection is caused by fungi and can affect "
+            "the skin, hair or nails."
+        ),
+        "doctor": "Dermatologist",
+        "risk": "Needs evaluation",
+        "precautions": [
+            "Keep the affected area clean and dry",
+            "Avoid sharing towels or personal items",
+            "Wear clean, dry clothes",
+            "Consult a healthcare professional if symptoms persist or worsen"
+        ]
+    },
+    "Allergy": {
+        "description": (
+            "An allergy is an immune response to a substance that "
+            "the body considers harmful."
+        ),
+        "doctor": "General Physician",
+        "risk": "Needs evaluation",
+        "precautions": [
+            "Avoid known or suspected triggers",
+            "Monitor whether symptoms are getting worse",
+            "Follow medicines prescribed by a healthcare professional",
+            "Seek urgent medical care for severe breathing difficulty or swelling"
+        ]
+    },
+    "GERD": {
+        "description": (
+            "Gastroesophageal reflux disease (GERD) occurs when "
+            "stomach contents repeatedly flow back into the food pipe."
+        ),
+        "doctor": "Gastroenterologist",
+        "risk": "Needs evaluation",
+        "precautions": [
+            "Avoid foods that clearly trigger your symptoms",
+            "Eat smaller meals if large meals worsen symptoms",
+            "Avoid lying down immediately after eating",
+            "Consult a healthcare professional if symptoms are frequent or persistent"
+        ]
+    },
+    "AIDS": {
+        "description": (
+            "AIDS is the most advanced stage of HIV infection. "
+            "A symptom-profile match cannot confirm HIV or AIDS; "
+            "confirmation requires appropriate medical testing and "
+            "evaluation by a qualified healthcare professional."
+        ),
+        "doctor": "Infectious Disease Specialist",
+        "risk": "Requires medical evaluation",
+        "precautions": [
+            "Do not treat this symptom match as a confirmed diagnosis",
+            "Arrange appropriate medical testing and professional evaluation",
+            "Follow the treatment plan provided by a qualified healthcare professional",
+            "Seek urgent medical care if severe or rapidly worsening symptoms occur"
+        ]
+    }
+}
+
+
 class PredictionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Prediction.objects.all().order_by("-created_at")
     serializer_class = PredictionSerializer
@@ -31,9 +97,11 @@ from django.http import HttpResponse
 import fitz
 import pytesseract
 
-pytesseract.pytesseract.tesseract_cmd = (
-    r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-)
+# Tesseract path is configured centrally in report_analyzer.py.
+# Importing report_analyzer first ensures the configuration is applied
+# before any OCR operation that uses pytesseract via this module.
+# Do not override tesseract_cmd here; doing so would bypass the
+# centralized resolution logic in report_analyzer.py.
 
 from PIL import Image, ImageOps
 
@@ -63,10 +131,12 @@ from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
 from rest_framework.decorators import parser_classes
 
 @api_view(["POST"])
+@permission_classes([IsAuthenticated])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def predict_disease(request):
 
     symptoms = request.data.get("symptoms", [])
+    additional_context = request.data.get("additional_context", {})
 
     # -----------------------------------------------------
     # Convert frontend input into one natural-language text
@@ -203,6 +273,24 @@ def predict_disease(request):
                     "match_score",
                     0.0
                 ),
+                "ambiguous_conditions": match.get(
+                    "ambiguous_conditions", []
+                ),
+                "runner_up_score": match.get(
+                    "runner_up_score", 0.0
+                ),
+                "score_margin": match.get(
+                    "score_margin", 0.0
+                ),
+                "best_candidate": match.get(
+                    "best_candidate"
+                ),
+                "why_insufficient": match.get(
+                    "why_insufficient"
+                ),
+                "follow_up_questions": match.get(
+                    "follow_up_questions", []
+                ),
                 "can_add_more_symptoms": True,
             },
             status=400
@@ -233,85 +321,11 @@ def predict_disease(request):
     print("=" * 60)
 
 
-    # -----------------------------------------------------
-    # Supported Disease Information
-    #
-    # IMPORTANT:
-    # These values describe the condition only when RuralCareAI
-    # has explicitly supported information for that condition.
-    # The evidence-match score is calculated separately by the
-    # profile matcher and is NEVER treated as clinical confidence.
-    # -----------------------------------------------------
-    disease_info = {
-
-        "Fungal infection": {
-            "description": (
-                "A fungal infection is caused by fungi and can affect "
-                "the skin, hair or nails."
-            ),
-            "doctor": "Dermatologist",
-            "risk": "Needs evaluation",
-            "precautions": [
-                "Keep the affected area clean and dry",
-                "Avoid sharing towels or personal items",
-                "Wear clean, dry clothes",
-                "Consult a healthcare professional if symptoms persist or worsen"
-            ]
-        },
-
-        "Allergy": {
-            "description": (
-                "An allergy is an immune response to a substance that "
-                "the body considers harmful."
-            ),
-            "doctor": "General Physician",
-            "risk": "Needs evaluation",
-            "precautions": [
-                "Avoid known or suspected triggers",
-                "Monitor whether symptoms are getting worse",
-                "Follow medicines prescribed by a healthcare professional",
-                "Seek urgent medical care for severe breathing difficulty or swelling"
-            ]
-        },
-
-        "GERD": {
-            "description": (
-                "Gastroesophageal reflux disease (GERD) occurs when "
-                "stomach contents repeatedly flow back into the food pipe."
-            ),
-            "doctor": "Gastroenterologist",
-            "risk": "Needs evaluation",
-            "precautions": [
-                "Avoid foods that clearly trigger your symptoms",
-                "Eat smaller meals if large meals worsen symptoms",
-                "Avoid lying down immediately after eating",
-                "Consult a healthcare professional if symptoms are frequent or persistent"
-            ]
-        },
-
-        "AIDS": {
-            "description": (
-                "AIDS is the most advanced stage of HIV infection. "
-                "A symptom-profile match cannot confirm HIV or AIDS; "
-                "confirmation requires appropriate medical testing and "
-                "evaluation by a qualified healthcare professional."
-            ),
-            "doctor": "Infectious Disease Specialist",
-            "risk": "Requires medical evaluation",
-            "precautions": [
-                "Do not treat this symptom match as a confirmed diagnosis",
-                "Arrange appropriate medical testing and professional evaluation",
-                "Follow the treatment plan provided by a qualified healthcare professional",
-                "Seek urgent medical care if severe or rapidly worsening symptoms occur"
-            ]
-        }
-
-    }
-
-    if disease in disease_info:
+    if disease in DISEASE_INFO_DICT:
         info = {
-            **disease_info[disease],
-            "information_supported": True
+            **DISEASE_INFO_DICT[disease],
+            "information_supported": True,
+            "threshold_met": True,
         }
     else:
         # Keep strong profile matches possible, but do not invent
@@ -332,15 +346,16 @@ def predict_disease(request):
                 "Do not start or stop treatment based only on this result",
                 "Seek urgent medical care if severe or worsening symptoms occur"
             ],
-            "information_supported": False
+            "information_supported": False,
+            "threshold_met": False,
         }
     Prediction.objects.create(
-    patient_name="Unknown Patient",
-    disease=disease,
-    confidence=evidence_match,
-    doctor=info["doctor"][:20],
-    risk=info["risk"][:20]
-)
+        patient_name="Unknown Patient",
+        disease=disease,
+        confidence=evidence_match,
+        doctor=info["doctor"][:20],
+        risk=info["risk"][:20]
+    )
     return Response({
         "prediction": disease,
         "recognized_symptoms": present_symptoms,
@@ -348,17 +363,23 @@ def predict_disease(request):
         "evidence_match": evidence_match,
         "match_score": match_score,
         "information_supported": info["information_supported"],
+        "threshold_met": info["threshold_met"],
         "description": info["description"],
         "doctor": info["doctor"],
         "risk": info["risk"],
-        "precautions": info["precautions"]
+        "precautions": info["precautions"],
+        "best_candidate": match.get("best_candidate"),
+        "symptom_explanation": match.get("symptom_explanation"),
+        "follow_up_questions": match.get("follow_up_questions", []),
+        "additional_context_received": True
     })
 @api_view(["GET"])
+@permission_classes([IsAuthenticated])
 def dashboard_stats(request):
 
     total_patients = Patient.objects.count()
     total_predictions = Prediction.objects.count()
-    total_reports = Prediction.objects.count()
+    total_reports = MedicalReport.objects.count()
     high_risk = Prediction.objects.filter(risk="High").count()
 
     return Response({
@@ -373,6 +394,7 @@ import tempfile
 import os
 
 @api_view(["POST"])
+@permission_classes([IsAuthenticated])
 def transcribe_audio(request):
 
     audio = request.FILES.get("audio")
@@ -441,6 +463,7 @@ def transcribe_audio(request):
 
 
 @api_view(["GET"])
+@permission_classes([IsAuthenticated])
 def prediction_trend(request):
     trend = (
         Prediction.objects
@@ -468,6 +491,7 @@ def prediction_trend(request):
 # ============================================================
 
 @api_view(["POST"])
+@permission_classes([IsAuthenticated])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def analyze_report(request):
 
@@ -576,6 +600,7 @@ def analyze_report(request):
 # ============================================================
 
 @api_view(["POST"])
+@permission_classes([IsAuthenticated])
 def text_to_speech(request):
     text = str(request.data.get("text", "")).strip()
     language = str(request.data.get("language", "en")).lower().strip()
@@ -696,6 +721,7 @@ def text_to_speech(request):
             except Exception:
                 pass
 @api_view(["GET"])
+@permission_classes([IsAuthenticated])
 def medical_reports(request):
 
     reports = (
@@ -719,3 +745,4 @@ def medical_reports(request):
         })
 
     return Response(data)
+

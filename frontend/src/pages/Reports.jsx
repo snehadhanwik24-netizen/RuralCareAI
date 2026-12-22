@@ -8,28 +8,38 @@ function Reports() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetchReports();
-    }, []);
+        let cancelled = false;
 
-    const fetchReports = async () => {
-        try {
-            const response = await axios.get(
-                `${API_URL}/api/medical-reports/`,
-                {
-                    headers: {
-                        Authorization:
-                            "Bearer " + localStorage.getItem("access"),
-                    },
+        async function loadReports() {
+            try {
+                const response = await axios.get(
+                    `${API_URL}/api/medical-reports/`,
+                    {
+                        headers: {
+                            Authorization:
+                                "Bearer " + localStorage.getItem("access"),
+                        },
+                    }
+                );
+
+                if (!cancelled) {
+                    setReports(response.data);
                 }
-            );
-
-            setReports(response.data);
-        } catch (error) {
-            console.error(error);
-        } finally {
-            setLoading(false);
+            } catch (error) {
+                console.error(error);
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
         }
-    };
+
+        loadReports();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     return (
         <div className="d-flex">

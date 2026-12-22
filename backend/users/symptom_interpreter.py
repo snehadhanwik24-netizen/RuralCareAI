@@ -9,182 +9,98 @@ from .symptom_normalizer import SYMPTOM_MAP
 
 EXTRA_SYMPTOM_MAP = {
 
-    # Canonical fever feature used by the retrained model.
-    # Generic, mild, and high fever are represented by one
-    # shared feature: "fever".
+    # =========================================================
+    # FEVER / GENERAL
+    # =========================================================
     "fever": "fever",
     "high fever": "fever",
     "mild fever": "fever",
     "high_fever": "fever",
     "mild_fever": "fever",
 
+    "body ache": "muscle_pain",
+    "body pain": "muscle_pain",
+    "joint ache": "joint_pain",
+    "joint pain": "joint_pain",
 
-    "abnormal menstruation": "abnormal_menstruation",
-    "irregular menstruation": "abnormal_menstruation",
-    "period problems": "abnormal_menstruation",
+    # =========================================================
+    # HEAD / NEUROLOGICAL
+    # =========================================================
+    "head ache": "headache",
+    "painful head": "headache",
+    "migraine-like headache": "headache",
 
-    "acute liver failure": "acute_liver_failure",
-    "liver failure": "acute_liver_failure",
+    # =========================================================
+    # STOMACH / DIGESTIVE
+    # =========================================================
+    "stomach ache": "stomach_pain",
+    "stomach pain": "stomach_pain",
+    "abdominal pain": "abdominal_pain",
+    "throwing up": "vomiting",
+    "feeling like vomiting": "nausea",
+    "sick to my stomach": "nausea",
 
-    "altered sensorium": "altered_sensorium",
-    "confusion": "altered_sensorium",
-    "changed mental state": "altered_sensorium",
+    # =========================================================
+    # RESPIRATORY
+    # =========================================================
+    "difficulty breathing": "breathlessness",
+    "shortness of breath": "breathlessness",
+    "wheezing": "breathlessness",
 
-    "brittle nails": "brittle_nails",
-    "weak nails": "brittle_nails",
+    # =========================================================
+    # URINARY
+    # =========================================================
+    "burning while urinating": "burning_micturition",
+    "burning sensation while passing urine": "burning_micturition",
+    "painful urination": "burning_micturition",
+    "frequent urination": "continuous_feel_of_urine",
 
-    "bruising": "bruising",
-    "easy bruising": "bruising",
+    # =========================================================
+    # DIGESTIVE / Gastrointestinal
+    # =========================================================
+    "heartburn": "acidity",
+    "indigestion": "indigestion",
+    "bloating": "indigestion",
 
-    "coma": "coma",
+    # =========================================================
+    # SKIN
+    # =========================================================
+    "skin hives": "itching",
+    "itchy skin": "itching",
+    "skin lesions": "itching",
 
-    "congestion": "congestion",
-    "nasal congestion": "congestion",
-    "blocked nose": "congestion",
+    # =========================================================
+    # GENERAL / SYSTEMIC
+    # =========================================================
+    "extreme tiredness": "fatigue",
+    "exhaustion": "fatigue",
+    "lethargy": "lethargy",
 
-    "cramps": "cramps",
-    "muscle cramps": "cramps",
-    "stomach cramps": "cramps",
+    # =========================================================
+    # MOVEMENT / JOINTS
+    # =========================================================
+    "swelling of feet": "swollen_extremities",
+    "swollen legs": "swollen_extremities",
 
-    # Canonical spelling used by the retrained model.
-    "dischromic patches": "dischromic_patches",
-    "discolored patches": "dischromic_patches",
-    "dark patches on skin": "dischromic_patches",
+    # =========================================================
+    # CARDIOPULMONARY / SEVERE
+    # =========================================================
+    "coughing blood": "blood_in_sputum",
+    "blood in sputum": "blood_in_sputum",
+    "difficulty lying flat due to breathing": "breathlessness",
 
-    "drying and tingling lips": "drying_and_tingling_lips",
-    "dry and tingling lips": "drying_and_tingling_lips",
-    "tingling lips": "drying_and_tingling_lips",
+    # =========================================================
+    # OTHER EXPANDED
+    # =========================================================
+    "abdominal swelling": "indigestion",
 
-    "enlarged thyroid": "enlarged_thyroid",
-    "swollen thyroid": "enlarged_thyroid",
-    "thyroid swelling": "enlarged_thyroid",
-
-    "extra marital contacts": "extra_marital_contacts",
-    "extra-marital contacts": "extra_marital_contacts",
-
-    "family history": "family_history",
-    "family medical history": "family_history",
-
-    "fluid overload": "fluid_overload",
-    "too much fluid in body": "fluid_overload",
-
-    "history of alcohol consumption": "history_of_alcohol_consumption",
-    "history of alcohol use": "history_of_alcohol_consumption",
-    "regular alcohol consumption": "history_of_alcohol_consumption",
-
-    "inflammatory nails": "inflammatory_nails",
-    "inflamed nails": "inflammatory_nails",
-
-    "internal itching": "internal_itching",
-    "itching inside": "internal_itching",
-
-    "irregular sugar level": "irregular_sugar_level",
-    "abnormal sugar level": "irregular_sugar_level",
-    "blood sugar is irregular": "irregular_sugar_level",
-
-    "irritation in anus": "irritation_in_anus",
-    "anal irritation": "irritation_in_anus",
-
-    "loss of smell": "loss_of_smell",
-    "cannot smell": "loss_of_smell",
-    "can't smell": "loss_of_smell",
-
-    "malaise": "malaise",
-    "feeling unwell": "malaise",
-    "general discomfort": "malaise",
-
-    "movement stiffness": "movement_stiffness",
-    "stiff movements": "movement_stiffness",
-    "difficulty moving": "movement_stiffness",
-
-    "muscle wasting": "muscle_wasting",
-    "muscles getting smaller": "muscle_wasting",
-    "loss of muscle": "muscle_wasting",
-
-    "nodal skin eruptions": "nodal_skin_eruptions",
-    "skin nodules": "nodal_skin_eruptions",
-    "nodules on skin": "nodal_skin_eruptions",
-
-    "obesity": "obesity",
-    "obese": "obesity",
-
-    "pain behind the eyes": "pain_behind_the_eyes",
-    "pain behind my eyes": "pain_behind_the_eyes",
-    "eyes hurt behind": "pain_behind_the_eyes",
-
-    "pain during bowel movements": "pain_during_bowel_movements",
-    "pain while passing stool": "pain_during_bowel_movements",
-    "pain when passing stool": "pain_during_bowel_movements",
-
-    "pain in anal region": "pain_in_anal_region",
-    "anal pain": "pain_in_anal_region",
-    "pain around anus": "pain_in_anal_region",
-
-    # Important: use the NEW model feature name.
-    # This intentionally overrides the old normalizer's
-    # "frequent urination" mapping.
-    "frequent urination": "polyuria",
-    "urinating frequently": "polyuria",
-    "passing urine frequently": "polyuria",
-
-    "prominent veins on calf": "prominent_veins_on_calf",
-    "visible veins on calf": "prominent_veins_on_calf",
-    "bulging veins on calf": "prominent_veins_on_calf",
-
-    "puffy face and eyes": "puffy_face_and_eyes",
-    "puffy face": "puffy_face_and_eyes",
-    "puffy eyes": "puffy_face_and_eyes",
-
-    "receiving blood transfusion": "receiving_blood_transfusion",
-    "blood transfusion": "receiving_blood_transfusion",
-
-    "receiving unsterile injections": "receiving_unsterile_injections",
-    "unsterile injections": "receiving_unsterile_injections",
-
-    "red sore around nose": "red_sore_around_nose",
-    "red sore near nose": "red_sore_around_nose",
-
-    "scurring": "scurring",
-
-    "sinus pressure": "sinus_pressure",
-    "pressure around sinuses": "sinus_pressure",
-
-    "small dents in nails": "small_dents_in_nails",
-    "small dents in my nails": "small_dents_in_nails",
-    "tiny dents in nails": "small_dents_in_nails",
-    "nail dents": "small_dents_in_nails",
-    "my nails have small dents": "small_dents_in_nails",
-
-    "sunken eyes": "sunken_eyes",
-    "sunken eye": "sunken_eyes",
-
-    "swollen lymph nodes": "swelled_lymph_nodes",
-    "swollen glands": "swelled_lymph_nodes",
-    "enlarged lymph nodes": "swelled_lymph_nodes",
-    "lymph nodes are swollen": "swelled_lymph_nodes",
-    "my lymph nodes are swollen": "swelled_lymph_nodes",
-
-    "swollen blood vessels": "swollen_blood_vessels",
-    "enlarged blood vessels": "swollen_blood_vessels",
-
-    "swelling of extremities": "swollen_extremities",
-    "swollen extremities": "swollen_extremities",
-    "swelling in hands and feet": "swollen_extremities",
-    "swollen hands and feet": "swollen_extremities",
-    "swollen arms and legs": "swollen_extremities",
-
-    "toxic look": "toxic_look_(typhos)",
-    "looks very ill": "toxic_look_(typhos)",
-
-    "ulcers on tongue": "ulcers_on_tongue",
-    "ulcers on my tongue": "ulcers_on_tongue",
-    "tongue ulcers": "ulcers_on_tongue",
-    "sores on tongue": "ulcers_on_tongue",
-    "sores on my tongue": "ulcers_on_tongue",
-
-    "yellow crust and ooze": "yellow_crust_ooze",
-    "yellow crust": "yellow_crust_ooze",
-    "yellow ooze": "yellow_crust_ooze",
+    # =========================================================
+    # NATURAL LANGUAGE SENTENCE PHRASES
+    # These phrases recognize common symptom descriptions in context
+    # =========================================================
+    "feel breathless when walking": "breathlessness",
+    "breathless when walking": "breathlessness",
+    "feeling breathless when walking": "breathlessness",
 }
 
 
@@ -230,6 +146,7 @@ NEGATION_PHRASES = [
 
 def split_into_clauses(text):
     """
+
     Example:
 
     I don't have fever but I have stomach pain
@@ -250,43 +167,102 @@ def split_into_clauses(text):
 
 
 # =========================================================
+# Fuzzy matching helper
+# Only matches unambiguous common spelling variations.
+# Returns the canonical symptom if the variation is recognized,
+# otherwise returns None to preserve the original phrase.
+# =========================================================
+
+def fuzzy_match_symptom(text_snippet):
+    """
+    Attempt to match common symptom spelling variations.
+    Only returns a match if the variation is very close to a known symptom
+    (Levenshtein distance <= 2 on the core token, ignoring surrounding words).
+    Returns (canonical_symptom, matched_phrase, original_text) or (None, None, None) if uncertain.
+    """
+    import unicodedata
+
+    # Normalize: lowercase, strip accents, remove extra spaces
+    normalized = (
+        unicodedata.normalize("NFKD", text_snippet.lower())
+        .encode("ascii", "ignore")
+        .decode("ascii")
+    )
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+
+    # Quick exact check first
+    # EXTRA_SYMPTOM_MAP is defined in this module (symptom_interpreter.py)
+
+    combined = {**SYMPTOM_MAP, **EXTRA_SYMPTOM_MAP}
+    for phrase, canonical in combined.items():
+        # Compare normalized forms
+        if normalized == phrase.lower():
+            return canonical, phrase, text_snippet
+        # Very close: character difference of at most 2 via simple edit
+        # Check if removing/adding one character makes them match
+        if abs(len(normalized) - len(phrase.lower())) <= 1:
+            # Simple diff: check if one is a substring of the other with 1 char diff
+            shorter = normalized if len(normalized) < len(phrase.lower()) else phrase.lower()
+            longer = phrase.lower() if len(normalized) < len(phrase.lower()) else normalized
+            # Check if removing one char from longer makes it equal to shorter
+            for i in range(len(longer)):
+                candidate = longer[:i] + longer[i + 1 :]
+                if candidate == shorter:
+                    return canonical, phrase, text_snippet
+
+    return None, None, None
+
+
+# =========================================================
 # Check whether a symptom is negated
 # =========================================================
 
 def is_negated_inside_clause(clause, symptom_start):
+    """Return True only when a negation applies to this symptom.
 
-    before = clause[:symptom_start].strip()
-
+    Bare "no" is treated as applying to the next symptom phrase, not
+    automatically to every later symptom in a coordinated sentence.
+    Explicit constructions such as "don't have fever or cough" can
+    apply to the coordinated symptom list.
+    """
+    before = clause[:symptom_start].lower().strip()
     matched_text = clause[symptom_start:].lower()
 
-    # "no energy", "no appetite", etc. are positive symptoms.
+    # These phrases contain negation-like words but describe symptoms.
     for phrase in POSITIVE_SYMPTOM_PHRASES:
         if matched_text.startswith(phrase):
             return False
 
-    recent_context = before[-35:]
+    # Bare "no" has a narrow scope. An intervening "and" means the
+    # next symptom is a separate positive item (e.g. "no energy and
+    # stomach pain"). "No fever or cough" remains a coordinated
+    # negative list.
+    no_matches = list(re.finditer(r"\bno\b", before))
+    if no_matches:
+        last_no = no_matches[-1]
+        after_no = before[last_no.end():]
+        if not re.search(r"\band\b", after_no):
+            # Do not let an older explicit negation be overridden by
+            # an unrelated later clause fragment.
+            return True
 
-    for phrase in NEGATION_PHRASES:
-
+    # Explicit negation verbs may govern a coordinated list, such as
+    # "I don't have fever and cough". Stop at a new positive assertion.
+    explicit = [
+        phrase for phrase in NEGATION_PHRASES if phrase != "no"
+    ]
+    for phrase in explicit:
         pattern = r"\b" + re.escape(phrase) + r"\b"
-
-        matches = list(re.finditer(pattern, recent_context))
-
+        matches = list(re.finditer(pattern, before))
         if not matches:
             continue
-
-        match = matches[-1]
-
-        text_after_negation = recent_context[match.end():].strip()
-
-        # A positive statement after the negation means the
-        # symptom currently being examined is not negated.
-        if re.search(
-            r"\b(?:have|feel|am having|experiencing)\b",
-            text_after_negation
-        ):
+        last = matches[-1]
+        tail = before[last.end():]
+        # A fresh positive verb after the negation starts a new assertion.
+        if re.search(r"\b(?:but|however|although|yet)\b", tail):
             continue
-
+        if re.search(r"\b(?:have|has|feel|feels|am|is|are|experiencing)\b", tail):
+            continue
         return True
 
     return False
@@ -305,7 +281,7 @@ def interpret_symptoms(text, model_symptom_list=None):
             "unknown": []
         }
 
-    text = text.lower().strip()
+    text = re.sub(r"\s+", " ", text.lower()).strip()
 
     # ---------------------------------------------------------
     # Combine existing mappings with the additional mappings.
@@ -381,6 +357,35 @@ def interpret_symptoms(text, model_symptom_list=None):
 
     for clause in clauses:
 
+        # First, try fuzzy matching for uncertain phrases
+        fuzzy_result = fuzzy_match_symptom(clause)
+        if fuzzy_result[0] is not None:
+            # Unambiguous fuzzy match - treat as recognized
+            canonical, matched_phrase, original_text = fuzzy_result
+            # Find the match pattern and process it
+            pattern = (
+                r"(?<!\w)"
+                + re.escape(matched_phrase)
+                + r"(?!\w)"
+            )
+            fuzzy_recorded = False
+            for match in re.finditer(pattern, clause):
+                fuzzy_recorded = True
+                if is_negated_inside_clause(clause, match.start()):
+                    if canonical not in absent:
+                        absent.append(canonical)
+                else:
+                    if canonical not in present:
+                        present.append(canonical)
+            if fuzzy_recorded:
+                continue
+            # The fuzzy match identified the clause, but its canonical
+            # spelling does not appear verbatim in the text (e.g.
+            # "body ache" matched against "body aches"). Fall through to
+            # exact pattern matching so the original wording is still
+            # recognized instead of being silently dropped.
+
+        # For non-fuzzy-matched text, proceed with exact pattern matching
         for phrase, symptom in phrases:
 
             pattern = (

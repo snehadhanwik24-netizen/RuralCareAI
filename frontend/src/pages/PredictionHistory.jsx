@@ -8,30 +8,34 @@ function PredictionHistory() {
     const [predictions, setPredictions] = useState([]);
 
     useEffect(() => {
-        fetchPredictions();
-    }, []);
+        let cancelled = false;
 
-    const fetchPredictions = async () => {
+        async function loadPredictions() {
+            try {
+                const response = await axios.get(
+                    `${API_URL}/api/predictions/`,
+                    {
+                        headers: {
+                            Authorization:
+                                "Bearer " + localStorage.getItem("access"),
+                        },
+                    }
+                );
 
-        try {
-
-            const response = await axios.get(
-               `${API_URL}/api/predictions/`,
-                {
-                    headers: {
-                        Authorization:
-                            "Bearer " + localStorage.getItem("access"),
-                    },
+                if (!cancelled) {
+                    setPredictions(response.data);
                 }
-            );
-
-            setPredictions(response.data);
-
-        } catch (error) {
-            console.log(error);
+            } catch (error) {
+                console.log(error);
+            }
         }
 
-    };
+        loadPredictions();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     return (
         <div className="d-flex">
@@ -55,7 +59,6 @@ function PredictionHistory() {
                             <tr>
                                 <th>Patient</th>
                                 <th>Disease</th>
-                                <th>Confidence</th>
                                 <th>Doctor</th>
                                 <th>Risk</th>
                                 <th>Date</th>
@@ -73,7 +76,6 @@ function PredictionHistory() {
 
                                     <td>{item.disease}</td>
 
-                                    <td>{item.confidence}</td>
 
                                     <td>{item.doctor}</td>
 
