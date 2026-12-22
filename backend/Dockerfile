@@ -10,9 +10,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     libgl1 \
     && rm -rf /var/lib/apt/lists/*
-# Main Python dependencies
+# Main and fracture detection Python dependencies
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/requirements-fracture.txt .
+RUN pip install --no-cache-dir -r requirements-fracture.txt
 
 # Separate TTS environment
 RUN python -m venv /app/tts_env \
