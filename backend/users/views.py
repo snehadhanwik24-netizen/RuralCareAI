@@ -10,6 +10,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from faster_whisper import WhisperModel
 from deep_translator import GoogleTranslator
+from PIL import Image, ImageOps, UnidentifiedImageError
+from .fracture_predictor import predict_fracture
 import tempfile
 import os
 from .models import Patient, Prediction, MedicalReport
@@ -103,7 +105,7 @@ import pytesseract
 # Do not override tesseract_cmd here; doing so would bypass the
 # centralized resolution logic in report_analyzer.py.
 
-from PIL import Image, ImageOps
+
 
 # Load AI Model and Encoders
 model = joblib.load("model.pkl")
@@ -745,4 +747,64 @@ def medical_reports(request):
         })
 
     return Response(data)
+
+
+
+@api_view(["POST"])
+@parser_classes([MultiPartParser, FormParser])
+def predict_fracture_image(request):
+    uploaded_image = request.FILES.get("image")
+    image_type = request.data.get("image_type", "").strip().lower()
+
+    if not uploaded_image:
+        return Response(
+            {"error": "Please upload an image using the 'image' field."},
+            status=400,
+        )
+
+    if image_type not in {"hand", "leg"}:
+        return Response(
+            {"error": "image_type must be 'hand' or 'leg'."},
+            status=400,
+        )
+
+    if uploaded_image.content_type not in {"image/jpeg", "image/png"}:
+        return Response(
+            {"error": "Upload a JPG, JPEG, or PNG image."},
+            status=400,
+        )
+
+    if uploaded_image.size > 10 * 1024 * 1024:
+        return Response(
+            {"error": "Image size must be 10 MB or less."},
+            status=400,
+        )
+
+    try:
+        with Image.open(uploaded_image) as image:
+            image.verify()
+
+        uploaded_image.seek(0)
+        result = predict_fracture(uploaded_image)
+
+        return Response({
+            "image_type": image_type,
+            **result,
+        })
+
+    except (UnidentifiedImageError, OSError):
+        return Response(
+            {"error": "The uploaded file is not a valid image."},
+            status=400,
+        )
+
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception(
+            "Fracture prediction failed"
+        )
+        return Response(
+            {"error": "Unable to process this image right now."},
+            status=500,
+        )
 
