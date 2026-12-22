@@ -37,6 +37,11 @@ function Sidebar() {
             icon: "📜",
             label: "Prediction History",
         },
+	    {
+            path: "/fracture-detection",
+            icon: "🦴",
+            label: "Fracture Detection",
+        },
     ];
 
     return (
